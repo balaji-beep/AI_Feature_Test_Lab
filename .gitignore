@@ -1,0 +1,65 @@
+# Environment and secrets
+.env
+.env.*
+!.env.example
+
+# Python virtual environments
+.venv/
+venv/
+env/
+
+# Python generated files
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Build artifacts
+build/
+dist/
+
+# Node.js
+node_modules/
+npm-debug.log*
+
+# Vector databases and runtime storage
+chroma_db/
+storage/
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+
+# Test reports and logs
+reports/
+test-results/
+allure-results/
+allure-report/
+logs/
+*.log
+
+# Promptfoo
+.promptfoo/
+promptfoo-output/
+
+# IDE local settings
+.vscode/
+.idea/
+*.code-workspace
+
+# macOS
+.DS_Store
+.AppleDouble
+
+# Windows
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# Temporary files
+*.tmp
+*.bak
+*.swp
