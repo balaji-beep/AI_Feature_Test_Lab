@@ -1,0 +1,23 @@
+{
+  "name": "ai_feature_test_lab",
+  "version": "1.0.0",
+  "description": "This project develops a **framework** that teams can use to **test AI features** in a consistent, repeatable way.",
+  "homepage": "https://github.com/balaji-beep/AI_Feature_Test_Lab#readme",
+  "bugs": {
+    "url": "https://github.com/balaji-beep/AI_Feature_Test_Lab/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/balaji-beep/AI_Feature_Test_Lab.git"
+  },
+  "license": "ISC",
+  "author": "",
+  "type": "commonjs",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "devDependencies": {
+    "promptfoo": "^0.128.0"
+  }
+}

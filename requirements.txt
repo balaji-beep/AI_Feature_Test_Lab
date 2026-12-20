@@ -4,3 +4,5 @@ httpx==0.29.0
 python-dotenv==1.2.4
 requests
 langchain-text-splitters
+ragas==0.4.4
+PyYAML

@@ -1,0 +1,36 @@
+description: "AI Feature Testing Lab - RAG Deterministic Tests"
+
+prompts:
+  - "{{question}}"
+
+providers:
+  - id: http
+    label: "Oakwood RAG API"
+    config:
+      url: "http://127.0.0.1:8000/ask"
+      method: POST
+
+      headers:
+        Content-Type: application/json
+
+      body:
+        question: "{{question}}"
+        top_k: 3
+
+      transformResponse: "JSON.stringify(json)"
+
+defaultTest:
+
+  assert:
+    - type: is-json
+      metric: "JSON Validity"
+
+    - type: javascript
+      value: file://evals/assertions/rag_assertions.js:checkContract
+      metric: "Response Contract"
+
+    - type: javascript
+      value: file://evals/assertions/rag_assertions.js:checkGolden
+      metric: "Golden Dataset Accuracy"
+
+tests: file://evals/rag_tests.yaml

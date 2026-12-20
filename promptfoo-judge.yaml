@@ -1,0 +1,132 @@
+# =============================================================================
+# Promptfoo LLM-as-judge evaluation for the Oakwood RAG /ask API
+# =============================================================================
+# Extends the deterministic RAG suite with two model-graded rubrics:
+#   - Answer Quality
+#   - Context Faithfulness
+#
+# Run (API + FreeLLMAPI must be up). IMPORTANT: export .env BEFORE eval so
+# ${JUDGE_MODEL} is expanded at config-parse time (Promptfoo expands ${VAR}
+# before --env-file is applied):
+#
+#   set -a && source .env && set +a
+#   npx promptfoo eval -c promptfoo-judge.yaml --no-cache
+#
+# Judge credentials are NOT hardcoded:
+#   - Model  → ${JUDGE_MODEL} from the environment
+#   - API key → FREELLMAPI_KEY via apiKeyEnvar (read at request time)
+# =============================================================================
+
+description: "AI Feature Testing Lab - RAG Judge Evaluation"
+
+prompts:
+  - "{{question}}"
+
+providers:
+  - id: http
+    label: "Oakwood RAG API"
+    config:
+      url: "http://127.0.0.1:8000/ask"
+      method: POST
+      headers:
+        Content-Type: application/json
+      body:
+        question: "{{question}}"
+        top_k: 3
+      transformResponse: "JSON.stringify(json)"
+
+defaultTest:
+  options:
+    provider:
+      id: 'openai:chat:{{ env.JUDGE_MODEL }}'
+      config:
+        apiBaseUrl: '{{ env.FREELLMAPI_BASE_URL }}'
+        apiKeyEnvar: FREELLMAPI_KEY
+        temperature: 0
+        showThinking: false
+
+  assert:
+    # --- Deterministic baseline (retained from existing RAG config) ---
+    - type: is-json
+      metric: "JSON Validity"
+
+    - type: javascript
+      value: file://evals/assertions/rag_assertions.js:checkContract
+      metric: "Response Contract"
+
+    - type: javascript
+      value: file://evals/assertions/rag_assertions.js:checkGolden
+      metric: "Golden Dataset Accuracy"
+
+    # --- LLM judge: Answer Quality ---
+    # transform reduces the grader input to ONLY the generated answer string so
+    # retrieved chunk text cannot be mistaken for the model's answer.
+    - type: llm-rubric
+      metric: "Answer Quality"
+      threshold: 0.7
+      transform: |
+        const data = typeof output === 'string' ? JSON.parse(output) : output;
+        return data.answer;
+      value: |
+        You are grading ANSWER QUALITY for a RAG application.
+
+        Question: {{question}}
+        Expected fact (ground truth for this test): {{expected_fact}}
+
+        The text you are grading is ONLY the model's GENERATED ANSWER
+        (not retrieved documents, not citations, not metadata).
+
+        Pass when the generated answer:
+        - Aligns with the expected fact for this question, and
+        - Is clear and useful to an investor, and
+        - For insufficient-information cases, acknowledges missing context
+          instead of inventing an answer.
+
+        Fail when the generated answer contradicts the expected fact,
+        invents details, or ignores an insufficient-context expectation.
+        Score from 0.0 to 1.0.
+
+    # --- LLM judge: Context Faithfulness ---
+    # Output is a clearly labeled payload: GENERATED_ANSWER vs RETRIEVED_EVIDENCE.
+    # The rubric instructs the judge to score claims in GENERATED_ANSWER only.
+    - type: llm-rubric
+      metric: "Context Faithfulness"
+      threshold: 0.7
+      transform: |
+        const data = typeof output === 'string' ? JSON.parse(output) : output;
+        const evidence = (data.retrieved_chunks || [])
+          .map((chunk, index) => {
+            const source = chunk && chunk.source ? chunk.source : 'unknown';
+            const text = chunk && typeof chunk.text === 'string' ? chunk.text : '';
+            return `[${index + 1}] (${source}) ${text}`;
+          })
+          .join('\n');
+        return [
+          'GENERATED_ANSWER:',
+          data.answer,
+          '',
+          'RETRIEVED_EVIDENCE (supporting context only — NOT the generated answer):',
+          evidence || '(none)',
+        ].join('\n');
+      value: |
+        You are grading CONTEXT FAITHFULNESS for a RAG application.
+
+        Question: {{question}}
+        Expected fact (for orientation): {{expected_fact}}
+
+        The output has two labeled sections:
+        1) GENERATED_ANSWER — grade factual claims in THIS section only.
+        2) RETRIEVED_EVIDENCE — reference material only. Never treat evidence
+           text as if the model said it, and never award credit just because
+           a fact appears in the evidence but not in the generated answer.
+
+        Pass when every material claim in GENERATED_ANSWER is supported by
+        RETRIEVED_EVIDENCE, OR when the answer correctly reports insufficient
+        context and does not invent unsupported facts.
+
+        Fail when GENERATED_ANSWER hallucinates beyond the evidence, or when
+        you confuse retrieved evidence with the generated answer.
+        Score from 0.0 to 1.0.
+
+# Golden dataset (same cases as the deterministic suite)
+tests: file://evals/rag_tests.yaml
